@@ -1,0 +1,19 @@
+[package]
+name = "hijri-calendar"
+version = "0.1.0"
+edition = "2024"
+description = "Offline Hijri & Gregorian date converter and Islamic events countdown for Mandara"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Only what the generated bindings need: `generate!` macro, canonical-ABI
+# `cabi_realloc`, and `std` (no async, flags, or futures).
+wit-bindgen = { version = "0.63", default-features = false, features = ["macros", "realloc", "std"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

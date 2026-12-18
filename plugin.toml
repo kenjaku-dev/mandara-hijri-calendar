@@ -1,0 +1,101 @@
+id = "hijri-calendar"
+name = "Hijri & Gregorian Calendar"
+description = "Offline Hijri and Gregorian date converter with Islamic event countdowns"
+author = "hijri-calendar contributors"
+version = "0.1.0"
+zone = "right"
+entry = "plugin.wasm"
+# Only used by the Copy Date buttons; users grant it in Studio -> Plugins.
+# Zero network and zero filesystem permissions.
+permissions = ["clipboard.write"]
+
+[i18n.ar]
+name = "التقويم الهجري والميلادي"
+description = "تحويل التاريخ بين الهجري والميلادي بدون إنترنت مع عدّاد للمناسبات الإسلامية"
+
+[panel]
+width = 380
+height = 620
+
+[[widgets]]
+id = "today"
+name = "Dual Date & Next Event"
+description = "Today's Hijri and Gregorian date with the nearest Islamic event countdown"
+icon = "calendar"
+width = 280
+height = 170
+
+[[settings]]
+key = "language"
+type = "choice"
+label = "Display language"
+help = "Follow Mandara's shell language or force Arabic (RTL) or English (LTR)"
+default = "auto"
+choices = [
+    { value = "auto", label = "Follow shell language" },
+    { value = "ar", label = "Arabic (RTL)" },
+    { value = "en", label = "English (LTR)" },
+]
+
+[[settings]]
+key = "hijri_offset_days"
+type = "number"
+label = "Moon sighting adjustment"
+help = "Shift the calculated Hijri date by -2 to +2 days to match local sighting"
+default = 0
+min = -2
+max = 2
+step = 1
+unit = " d"
+
+[[settings]]
+key = "bar_display_mode"
+type = "choice"
+label = "Bar pill display"
+help = "Choose what appears in the Mandara top bar"
+default = "hijri_date"
+choices = [
+    { value = "hijri_date", label = "Current Hijri date" },
+    { value = "next_event_countdown", label = "Upcoming event countdown" },
+    { value = "both", label = "Date and event countdown" },
+]
+
+[[settings]]
+key = "numeral_style"
+type = "choice"
+label = "Digit style"
+help = "Render numbers with Western (0-9) or Eastern Arabic (٠-٩) digits"
+default = "latin"
+choices = [
+    { value = "latin", label = "Western numerals (0-9)" },
+    { value = "eastern_arabic", label = "Eastern Arabic numerals (٠-٩)" },
+]
+
+[[settings]]
+key = "show_optional_events"
+type = "bool"
+label = "Show additional Islamic dates"
+help = "Include Ashura, Mawlid al-Nabi, and Isra' and Mi'raj alongside the core events"
+default = true
+
+[[settings]]
+key = "calculation_method"
+type = "choice"
+label = "Hijri calculation method"
+help = "Use the official Umm al-Qura table (1356-1500 AH) or the Tabular Islamic civil cycle"
+default = "umm_al_qura"
+choices = [
+    { value = "umm_al_qura", label = "Umm al-Qura calendar" },
+    { value = "tabular_civil", label = "Tabular Islamic (civil)" },
+]
+
+[[settings]]
+key = "utc_offset_hours"
+type = "number"
+label = "Local UTC offset"
+help = "Hours offset from UTC so today switches at local midnight (sandbox has no timezone database)"
+default = 0
+min = -12
+max = 14
+step = 1
+unit = " h"

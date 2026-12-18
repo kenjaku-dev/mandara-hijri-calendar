@@ -1,0 +1,37 @@
+# Arabic translations for Studio settings metadata and desktop widget catalog entries.
+# View strings are localized inside Rust (`src/i18n.rs`) so explicit `language = "en"`
+# is never overwritten by Mandara's automatic view translation on an Arabic shell.
+
+"Dual Date & Next Event" = "التاريخ المزدوج والمناسبة القادمة"
+"Today's Hijri and Gregorian date with the nearest Islamic event countdown" = "تاريخ اليوم بالهجري والميلادي مع عدّاد لأقرب مناسبة إسلامية"
+
+"Display language" = "لغة العرض"
+"Follow Mandara's shell language or force Arabic (RTL) or English (LTR)" = "اتباع لغة واجهة Mandara أو فرض العربية (RTL) أو الإنجليزية (LTR)"
+"Follow shell language" = "اتباع لغة النظام"
+"Arabic (RTL)" = "العربية (من اليمين لليسار)"
+"English (LTR)" = "الإنجليزية (من اليسار لليمين)"
+
+"Moon sighting adjustment" = "تعديل رؤية الهلال"
+"Shift the calculated Hijri date by -2 to +2 days to match local sighting" = "تقديم أو تأخير التاريخ الهجري بمقدار يومين إلى يومين لموافقة الرؤية المحلية"
+
+"Bar pill display" = "عرض شريط المهام"
+"Choose what appears in the Mandara top bar" = "اختر ما يظهر في الشريط العلوي لـ Mandara"
+"Current Hijri date" = "التاريخ الهجري الحالي"
+"Upcoming event countdown" = "العد التنازلي للمناسبة القادمة"
+"Date and event countdown" = "التاريخ والعد التنازلي"
+
+"Digit style" = "نمط الأرقام"
+"Render numbers with Western (0-9) or Eastern Arabic (٠-٩) digits" = "عرض الأرقام بالأرقام الغربية (0-9) أو العربية الشرقية (٠-٩)"
+"Western numerals (0-9)" = "الأرقام الغربية (0-9)"
+"Eastern Arabic numerals (٠-٩)" = "الأرقام العربية الشرقية (٠-٩)"
+
+"Show additional Islamic dates" = "إظهار المناسبات الإضافية"
+"Include Ashura, Mawlid al-Nabi, and Isra' and Mi'raj alongside the core events" = "إدراج عاشوراء والمولد النبوي والإسراء والمعراج مع المناسبات الأساسية"
+
+"Hijri calculation method" = "طريقة حساب التاريخ الهجري"
+"Use the official Umm al-Qura table (1356-1500 AH) or the Tabular Islamic civil cycle" = "استخدام تقويم أم القرى الرسمي (1356-1500 هـ) أو التقويم الهجري الحسابي المدني"
+"Umm al-Qura calendar" = "تقويم أم القرى"
+"Tabular Islamic (civil)" = "التقويم الحسابي (المدني)"
+
+"Local UTC offset" = "فارق التوقيت المحلي (UTC)"
+"Hours offset from UTC so today switches at local midnight (sandbox has no timezone database)" = "فارق الساعات عن التوقيت العالمي حتى يتغير اليوم عند منتصف الليل المحلي"
