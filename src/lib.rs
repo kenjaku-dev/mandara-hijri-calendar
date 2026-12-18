@@ -49,6 +49,19 @@ pub mod converter {
         HIJRI_YEAR_RANGE.contains(&year).then_some(year)
     }
 
+    /// Re-clamps `day` to the target `method`'s month length when `year_input` is valid.
+    pub fn sync_hijri_day_for_method(
+        year_input: &str,
+        month: u32,
+        day: u32,
+        method: CalcMethod,
+    ) -> u32 {
+        match parse_hijri_year(year_input) {
+            Some(year) => clamp_hijri_day(year, month, day, method),
+            None => day,
+        }
+    }
+
     /// Clamps `day` to the valid length (`29` or `30`) of `(year, month)` under `method`.
     pub fn clamp_hijri_day(year: i64, month: u32, day: u32, method: CalcMethod) -> u32 {
         let max_day = HijriDate::days_in_month(year, month, method).max(1);
@@ -100,10 +113,10 @@ pub mod converter {
                 step_hijri_month(1, 1, 15, -1, CalcMethod::TabularCivil),
                 (1, 1, 15)
             );
-            // Stepping forward past 12/1600 clamps at 1600-12.
+            // Stepping forward past 12/1630 clamps at 1630-12.
             assert_eq!(
-                step_hijri_month(1600, 12, 10, 1, CalcMethod::TabularCivil),
-                (1600, 12, 10)
+                step_hijri_month(1630, 12, 10, 1, CalcMethod::TabularCivil),
+                (1630, 12, 10)
             );
             // Stepping across year boundary works cleanly.
             assert_eq!(
@@ -118,9 +131,25 @@ pub mod converter {
             assert_eq!(step_hijri_day(1447, 8, 1, -1, CalcMethod::UmmAlQura), 29);
             assert_eq!(parse_hijri_year("١٤٤٨"), Some(1448));
             assert_eq!(parse_hijri_year("0"), None);
-            assert_eq!(parse_hijri_year("1601"), None);
+            assert_eq!(parse_hijri_year("1631"), None);
             assert_eq!(parse_hijri_year("-5"), None);
             assert_eq!(parse_hijri_year("14a8"), None);
+        }
+
+        #[test]
+        fn method_switch_reclamps_day_before_stepping() {
+            // 1448 Muharram has 30 days in TabularCivil, 29 days in UmmAlQura.
+            assert_eq!(
+                HijriDate::days_in_month(1448, 1, CalcMethod::TabularCivil),
+                30
+            );
+            assert_eq!(HijriDate::days_in_month(1448, 1, CalcMethod::UmmAlQura), 29);
+            let clamped = sync_hijri_day_for_method("1448", 1, 30, CalcMethod::UmmAlQura);
+            assert_eq!(clamped, 29);
+            assert_eq!(
+                step_hijri_month(1448, 1, clamped, 1, CalcMethod::UmmAlQura),
+                (1448, 2, 29)
+            );
         }
     }
 }
@@ -142,6 +171,7 @@ mod wasm_plugin {
     };
     use crate::converter::{
         ConvMode, clamp_hijri_day, parse_hijri_year, step_hijri_day, step_hijri_month,
+        sync_hijri_day_for_method,
     };
     use crate::events::{EventOccurrence, upcoming_events};
     use crate::i18n::{
@@ -181,6 +211,7 @@ mod wasm_plugin {
         hijri_year_input: String,
         hijri_month: u32,
         hijri_day: u32,
+        last_method: Option<CalcMethod>,
         events_key: Option<EventsCacheKey>,
         cached_events: Vec<EventOccurrence>,
         clipboard_req: Option<u64>,
@@ -197,6 +228,7 @@ mod wasm_plugin {
                 hijri_year_input: String::new(),
                 hijri_month: 1,
                 hijri_day: 1,
+                last_method: None,
                 events_key: None,
                 cached_events: Vec::new(),
                 clipboard_req: None,
@@ -254,7 +286,16 @@ mod wasm_plugin {
         s.hijri_year_input = h.year.to_string();
         s.hijri_month = h.month;
         s.hijri_day = h.day;
+        s.last_method = Some(settings.calc_method);
         s.initialized = true;
+    }
+
+    fn sync_state_for_method(s: &mut State, method: CalcMethod) {
+        if s.last_method != Some(method) {
+            s.hijri_day =
+                sync_hijri_day_for_method(&s.hijri_year_input, s.hijri_month, s.hijri_day, method);
+            s.last_method = Some(method);
+        }
     }
 
     fn ensure_initialized_and_cached(
@@ -270,6 +311,8 @@ mod wasm_plugin {
         with_state(|s| {
             if !s.initialized {
                 reset_converter_to_today(s, today, settings);
+            } else {
+                sync_state_for_method(s, settings.calc_method);
             }
             if s.events_key != Some(key) {
                 s.cached_events = upcoming_events(
@@ -282,6 +325,12 @@ mod wasm_plugin {
             }
             s.cached_events.clone()
         })
+    }
+
+    fn is_clipboard_denied(why: &str) -> bool {
+        !broker::granted().iter().any(|c| c == "clipboard.write")
+            || why.contains("granted")
+            || why.contains("denied")
     }
 
     fn copy_text(text: &str) {
@@ -299,7 +348,7 @@ mod wasm_plugin {
             }),
             Err(why) => with_state(|s| {
                 s.clipboard_req = None;
-                if why.contains("granted") || why.contains("denied") {
+                if is_clipboard_denied(&why) {
                     s.status_key = "copy_denied";
                     s.status_raw.clear();
                 } else {
@@ -553,13 +602,15 @@ mod wasm_plugin {
                     n.hint = tr("gregorian_placeholder", lang).into();
                 });
                 rows.push(input);
-                match GregorianDate::parse_iso(&greg_input) {
-                    Some(g) => {
-                        let h = HijriDate::from_gregorian(
-                            g,
-                            settings.calc_method,
-                            settings.hijri_offset_days,
-                        );
+                match GregorianDate::parse_iso(&greg_input).and_then(|g| {
+                    HijriDate::try_from_gregorian(
+                        g,
+                        settings.calc_method,
+                        settings.hijri_offset_days,
+                    )
+                    .map(|h| (g, h))
+                }) {
+                    Some((g, h)) => {
                         let res_text = t.text(&h.format_full(ar, eastern), TITLE_PX);
                         t.bold(res_text);
                         let wk = t.text(g.weekday_name(ar), CAPTION_PX);
@@ -577,13 +628,15 @@ mod wasm_plugin {
                         t.grow(res_row);
                         rows.push(res_row);
                         if HijriDate::used_fallback(h.year, settings.calc_method) {
-                            let note = t.text(tr("fallback_note", lang), CAPTION_PX);
+                            let note_text = format_digits(tr("fallback_note", lang), eastern);
+                            let note = t.text(&note_text, CAPTION_PX);
                             t.tone(note, Tone::Warning);
                             rows.push(note);
                         }
                     }
                     None => {
-                        let err = t.text(tr("invalid_gregorian", lang), CAPTION_PX);
+                        let err_text = format_digits(tr("invalid_gregorian", lang), eastern);
+                        let err = t.text(&err_text, CAPTION_PX);
                         t.tone(err, Tone::Muted);
                         rows.push(err);
                     }
@@ -592,10 +645,11 @@ mod wasm_plugin {
             ConvMode::HijriToGregorian => {
                 let y_label = t.text(tr("year_label", lang), BODY_PX);
                 let y_input = t.add(K::Input, &year_input);
+                let y_hint = format_digits(tr("hijri_year_placeholder", lang), eastern);
                 t.set(y_input, |n| {
                     n.id = "hijri-year".into();
                     n.action = "hijri-year".into();
-                    n.hint = tr("hijri_year_placeholder", lang).into();
+                    n.hint = y_hint;
                     n.style.grow = true;
                 });
                 let y_row = t.row(ROW_GAP, &[y_label, y_input]);
@@ -687,13 +741,15 @@ mod wasm_plugin {
                         t.grow(res_row);
                         rows.push(res_row);
                         if HijriDate::used_fallback(calc_year, settings.calc_method) {
-                            let note = t.text(tr("fallback_note", lang), CAPTION_PX);
+                            let note_text = format_digits(tr("fallback_note", lang), eastern);
+                            let note = t.text(&note_text, CAPTION_PX);
                             t.tone(note, Tone::Warning);
                             rows.push(note);
                         }
                     }
                     None => {
-                        let err = t.text(tr("invalid_hijri_year", lang), CAPTION_PX);
+                        let err_text = format_digits(tr("invalid_hijri_year", lang), eastern);
+                        let err = t.text(&err_text, CAPTION_PX);
                         t.tone(err, Tone::Muted);
                         rows.push(err);
                     }
@@ -904,6 +960,8 @@ mod wasm_plugin {
         with_state(|s| {
             if !s.initialized {
                 reset_converter_to_today(s, today, &settings);
+            } else {
+                sync_state_for_method(s, settings.calc_method);
             }
         });
         let eastern = settings.num_style == NumStyle::EasternArabic;
@@ -920,7 +978,7 @@ mod wasm_plugin {
                                     s.status_raw.clear();
                                 }
                                 Err(why) => {
-                                    if why.contains("granted") || why.contains("denied") {
+                                    if is_clipboard_denied(&why) {
                                         s.status_key = "copy_denied";
                                         s.status_raw.clear();
                                     } else {
@@ -1008,13 +1066,13 @@ mod wasm_plugin {
             ("copy-converted", Value::Activate) => {
                 let to_copy = with_state(|s| match s.conv_mode {
                     ConvMode::GregorianToHijri => {
-                        GregorianDate::parse_iso(&s.greg_input).map(|g| {
-                            let h = HijriDate::from_gregorian(
+                        GregorianDate::parse_iso(&s.greg_input).and_then(|g| {
+                            let h = HijriDate::try_from_gregorian(
                                 g,
                                 settings.calc_method,
                                 settings.hijri_offset_days,
-                            );
-                            format_hijri_copy(h, Some(g), settings.lang, eastern)
+                            )?;
+                            Some(format_hijri_copy(h, Some(g), settings.lang, eastern))
                         })
                     }
                     ConvMode::HijriToGregorian => {

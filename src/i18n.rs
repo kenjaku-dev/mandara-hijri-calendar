@@ -1,6 +1,6 @@
 //! Localization, Arabic pluralization, setting parsers, and JSON escaping.
 
-use crate::calendar::{format_digits, CalcMethod};
+use crate::calendar::{CalcMethod, format_digits};
 
 /// Effective UI language.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -93,10 +93,12 @@ pub fn parse_clamped_int(json: Option<&str>, min: i32, max: i32, default: i32) -
     let Some(raw) = json.map(str::trim) else {
         return default.clamp(min, max);
     };
-    let parsed = raw
-        .parse::<i32>()
-        .ok()
-        .or_else(|| raw.parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| v.round() as i32));
+    let parsed = raw.parse::<i32>().ok().or_else(|| {
+        raw.parse::<f64>()
+            .ok()
+            .filter(|v| v.is_finite())
+            .map(|v| v.round() as i32)
+    });
     parsed.unwrap_or(default).clamp(min, max)
 }
 
@@ -120,7 +122,7 @@ pub fn format_days_until(days: i64, lang: Lang, eastern: bool) -> String {
         Lang::En => match n {
             0 => "Today".to_string(),
             1 => "Tomorrow".to_string(),
-            _ => format!("In {n} days"),
+            _ => format!("In {} days", format_digits(&n.to_string(), eastern)),
         },
         Lang::Ar => match n {
             0 => "اليوم".to_string(),
@@ -214,10 +216,10 @@ pub fn tr(key: &str, lang: Lang) -> &'static str {
         ("gregorian_placeholder", Lang::Ar) => "YYYY-MM-DD (مثال: 2026-12-18)",
         ("invalid_gregorian", Lang::En) => "Enter a valid date (0622-2200), e.g. 2026-12-18",
         ("invalid_gregorian", Lang::Ar) => "أدخل تاريخاً صحيحاً (0622-2200) مثل 2026-12-18",
-        ("hijri_year_placeholder", Lang::En) => "Hijri year (1-1600)",
-        ("hijri_year_placeholder", Lang::Ar) => "السنة الهجرية (1-1600)",
-        ("invalid_hijri_year", Lang::En) => "Enter a Hijri year between 1 and 1600",
-        ("invalid_hijri_year", Lang::Ar) => "أدخل سنة هجرية بين 1 و1600",
+        ("hijri_year_placeholder", Lang::En) => "Hijri year (1-1630)",
+        ("hijri_year_placeholder", Lang::Ar) => "السنة الهجرية (1-1630)",
+        ("invalid_hijri_year", Lang::En) => "Enter a Hijri year between 1 and 1630",
+        ("invalid_hijri_year", Lang::Ar) => "أدخل سنة هجرية بين 1 و1630",
         ("year_label", Lang::En) => "Year",
         ("year_label", Lang::Ar) => "السنة",
         ("month_label", Lang::En) => "Month",
@@ -315,13 +317,28 @@ mod tests {
         assert_eq!(format_days_until(0, Lang::En, false), "Today");
         assert_eq!(format_days_until(1, Lang::En, false), "Tomorrow");
         assert_eq!(format_days_until(42, Lang::En, false), "In 42 days");
+        assert_eq!(format_days_until(42, Lang::En, true), "In ٤٢ days");
 
         assert_eq!(
-            format_bar_pill("9 Rajab", "Ramadan", 52, BarMode::HijriDate, Lang::En, false),
+            format_bar_pill(
+                "9 Rajab",
+                "Ramadan",
+                52,
+                BarMode::HijriDate,
+                Lang::En,
+                false
+            ),
             "9 Rajab"
         );
         assert_eq!(
-            format_bar_pill("9 Rajab", "Ramadan", 52, BarMode::NextEventCountdown, Lang::En, false),
+            format_bar_pill(
+                "9 Rajab",
+                "Ramadan",
+                52,
+                BarMode::NextEventCountdown,
+                Lang::En,
+                false
+            ),
             "Ramadan · In 52 days"
         );
         assert_eq!(
@@ -329,7 +346,14 @@ mod tests {
             "9 Rajab · Ramadan · In 52 days"
         );
         assert_eq!(
-            format_bar_pill("٩ رجب", "رمضان", 52, BarMode::NextEventCountdown, Lang::Ar, true),
+            format_bar_pill(
+                "٩ رجب",
+                "رمضان",
+                52,
+                BarMode::NextEventCountdown,
+                Lang::Ar,
+                true
+            ),
             "رمضان · بعد ٥٢ يوماً"
         );
     }
@@ -346,9 +370,15 @@ mod tests {
         assert!(parse_bool_default(Some("true"), false));
         assert!(parse_bool_default(None, true));
         assert_eq!(parse_bar_mode(Some("\"both\"")), BarMode::Both);
-        assert_eq!(parse_bar_mode(Some("\"next_event_countdown\"")), BarMode::NextEventCountdown);
+        assert_eq!(
+            parse_bar_mode(Some("\"next_event_countdown\"")),
+            BarMode::NextEventCountdown
+        );
         assert_eq!(parse_bar_mode(Some("\"unknown\"")), BarMode::HijriDate);
-        assert_eq!(parse_num_style(Some("\"eastern_arabic\"")), NumStyle::EasternArabic);
+        assert_eq!(
+            parse_num_style(Some("\"eastern_arabic\"")),
+            NumStyle::EasternArabic
+        );
         assert_eq!(parse_num_style(Some("\"latin\"")), NumStyle::Latin);
     }
 
@@ -361,7 +391,11 @@ mod tests {
     #[test]
     fn desktop_numeral_override() {
         assert!(resolve_eastern(NumStyle::Latin, "eastern-arabic", Lang::En));
-        assert!(!resolve_eastern(NumStyle::EasternArabic, "western", Lang::Ar));
+        assert!(!resolve_eastern(
+            NumStyle::EasternArabic,
+            "western",
+            Lang::Ar
+        ));
         assert!(resolve_eastern(NumStyle::Latin, "auto", Lang::Ar));
         assert!(!resolve_eastern(NumStyle::EasternArabic, "auto", Lang::En));
         assert!(resolve_eastern(NumStyle::EasternArabic, "", Lang::En));
@@ -400,7 +434,14 @@ mod tests {
             let g = GregorianDate::try_new(2026, m, 1).unwrap();
             view_outputs.push(g.month_name(false));
             view_outputs.push(g.month_short(false));
-            view_outputs.push(HijriDate { year: 1448, month: m, day: 1 }.month_name(false));
+            view_outputs.push(
+                HijriDate {
+                    year: 1448,
+                    month: m,
+                    day: 1,
+                }
+                .month_name(false),
+            );
         }
         for locale_key in &keys {
             assert!(

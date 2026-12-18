@@ -161,9 +161,16 @@ mod tests {
 
         let core = upcoming_events(today, CalcMethod::UmmAlQura, 0, false);
         assert_eq!(core.len(), 6);
-        for opt in [IslamicEvent::Ashura, IslamicEvent::Mawlid, IslamicEvent::IsraMiraj] {
+        for opt in [
+            IslamicEvent::Ashura,
+            IslamicEvent::Mawlid,
+            IslamicEvent::IsraMiraj,
+        ] {
             assert!(all.iter().any(|o| o.event == opt), "missing {opt:?} in all");
-            assert!(!core.iter().any(|o| o.event == opt), "unexpected {opt:?} in core");
+            assert!(
+                !core.iter().any(|o| o.event == opt),
+                "unexpected {opt:?} in core"
+            );
         }
     }
 
@@ -172,12 +179,18 @@ mod tests {
         let today = GregorianDate::try_new(2026, 12, 18).unwrap();
         let list = upcoming_events(today, CalcMethod::UmmAlQura, 0, true);
         assert_eq!(list[0].event, IslamicEvent::IsraMiraj);
-        assert_eq!((list[0].hijri.year, list[0].hijri.month, list[0].hijri.day), (1448, 7, 27));
+        assert_eq!(
+            (list[0].hijri.year, list[0].hijri.month, list[0].hijri.day),
+            (1448, 7, 27)
+        );
         assert_eq!(list[0].gregorian.iso(), "2027-01-05");
         assert_eq!(list[0].days_until, 18);
 
         assert_eq!(list[1].event, IslamicEvent::Ramadan);
-        assert_eq!((list[1].hijri.year, list[1].hijri.month, list[1].hijri.day), (1448, 9, 1));
+        assert_eq!(
+            (list[1].hijri.year, list[1].hijri.month, list[1].hijri.day),
+            (1448, 9, 1)
+        );
         assert_eq!(list[1].gregorian.iso(), "2027-02-08");
         assert_eq!(list[1].days_until, 52);
 
@@ -233,7 +246,10 @@ mod tests {
         assert_eq!(list[0].gregorian.iso(), "2026-06-16");
         assert_eq!(list[0].days_until, 1);
 
-        let adha = list.iter().find(|o| o.event == IslamicEvent::EidAlAdha).unwrap();
+        let adha = list
+            .iter()
+            .find(|o| o.event == IslamicEvent::EidAlAdha)
+            .unwrap();
         assert_eq!(adha.hijri.year, 1448);
         assert_eq!(adha.gregorian.iso(), "2027-05-16");
     }

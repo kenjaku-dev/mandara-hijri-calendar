@@ -19,7 +19,7 @@ A 100% offline, Arabic (RTL) and English (LTR) WebAssembly component plugin for 
   - Sorted chronologically from nearest upcoming event, highlighting the next event in a dedicated card with proper English and Arabic pluralization (`اليوم` / `غداً` / `بعد يومين` / `بعد ٥ أيام` / `بعد ٤٢ يوماً`).
 - **Four Native Mandara Surfaces**
   - **Bar Pill**: compact Hijri date, next event countdown, or both.
-  - **Floating Panel** (`380 × 620`): dual-date header card with copy actions, interactive converter, highlighted next event card, and scrollable remaining events list.
+  - **Floating Panel** (`380 × 700`): dual-date header card with copy actions, interactive converter, highlighted next event card, and scrollable remaining events list.
   - **Sidebar Card**: compact dual-date summary with nearest event countdown.
   - **Desktop Widget** (`id = "today"`): minimalist card honoring Mandara's per-widget `calendar` (`hijri`, `gregorian`, `both`, `none`), `numerals`, and `language` settings.
 

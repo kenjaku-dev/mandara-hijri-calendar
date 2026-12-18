@@ -18,8 +18,8 @@ pub const UMM_AL_QURA_START_YEAR: i64 = 1356;
 pub const UMM_AL_QURA_END_YEAR: i64 = 1500;
 /// Supported proleptic Gregorian year range.
 pub const GREGORIAN_YEAR_RANGE: RangeInclusive<i64> = 622..=2200;
-/// Supported Hijri year range.
-pub const HIJRI_YEAR_RANGE: RangeInclusive<i64> = 1..=1600;
+/// Supported Hijri year range (covers all Gregorian years 623..=2200 including +2 offset).
+pub const HIJRI_YEAR_RANGE: RangeInclusive<i64> = 1..=1630;
 /// Minimum / maximum configurable sighting adjustment in days.
 pub const MIN_HIJRI_OFFSET_DAYS: i32 = -2;
 pub const MAX_HIJRI_OFFSET_DAYS: i32 = 2;
@@ -380,13 +380,25 @@ impl HijriDate {
         tabular_days_in_month(year, month)
     }
 
+    /// Converts a Gregorian date to Hijri, returning `None` if the shifted
+    /// result falls outside `HIJRI_YEAR_RANGE` (e.g., pre-Hijri dates).
+    pub fn try_from_gregorian(
+        g: GregorianDate,
+        method: CalcMethod,
+        offset_days: i32,
+    ) -> Option<Self> {
+        let h = Self::from_gregorian(g, method, offset_days);
+        HIJRI_YEAR_RANGE.contains(&h.year).then_some(h)
+    }
+
     /// Converts a Gregorian date to Hijri.
     ///
     /// Sighting offset sign convention: `+1` shifts the displayed Hijri date
     /// forward by 1 day (e.g., matching an earlier local moon sighting), and
     /// `-1` shifts it backward by 1 day. Clamped to `-2..=+2`.
     pub fn from_gregorian(g: GregorianDate, method: CalcMethod, offset_days: i32) -> Self {
-        let clamped_off = i64::from(offset_days.clamp(MIN_HIJRI_OFFSET_DAYS, MAX_HIJRI_OFFSET_DAYS));
+        let clamped_off =
+            i64::from(offset_days.clamp(MIN_HIJRI_OFFSET_DAYS, MAX_HIJRI_OFFSET_DAYS));
         let effective_days = g.days.saturating_add(clamped_off);
         match method {
             CalcMethod::UmmAlQura => umm_al_qura_from_days(effective_days),
@@ -401,8 +413,11 @@ impl HijriDate {
             CalcMethod::UmmAlQura => umm_al_qura_to_days(validated),
             CalcMethod::TabularCivil => tabular_to_days(validated),
         };
-        let clamped_off = i64::from(offset_days.clamp(MIN_HIJRI_OFFSET_DAYS, MAX_HIJRI_OFFSET_DAYS));
-        Some(GregorianDate::from_days(raw_days.saturating_sub(clamped_off)))
+        let clamped_off =
+            i64::from(offset_days.clamp(MIN_HIJRI_OFFSET_DAYS, MAX_HIJRI_OFFSET_DAYS));
+        Some(GregorianDate::from_days(
+            raw_days.saturating_sub(clamped_off),
+        ))
     }
 
     pub fn month_name(&self, arabic: bool) -> &'static str {
@@ -600,25 +615,50 @@ mod tests {
         for ((gy, gm, gd), (hy, hm, hd)) in pairs {
             let g = GregorianDate::try_new(gy, gm, gd).unwrap();
             let h = HijriDate::from_gregorian(g, CalcMethod::UmmAlQura, 0);
-            assert_eq!((h.year, h.month, h.day), (hy, hm, hd), "G->H {gy}-{gm}-{gd}");
-            assert_eq!(h.to_gregorian(CalcMethod::UmmAlQura, 0), Some(g), "H->G {hy}-{hm}-{hd}");
+            assert_eq!(
+                (h.year, h.month, h.day),
+                (hy, hm, hd),
+                "G->H {gy}-{gm}-{gd}"
+            );
+            assert_eq!(
+                h.to_gregorian(CalcMethod::UmmAlQura, 0),
+                Some(g),
+                "H->G {hy}-{hm}-{hd}"
+            );
         }
     }
 
     #[test]
     fn tabular_leap_cycle_and_round_trip() {
         let expected_leaps = [2, 5, 7, 10, 13, 16, 18, 21, 24, 26, 29];
-        let actual: Vec<i64> = (1..=30).filter(|&y| HijriDate::is_tabular_leap_year(y)).collect();
+        let actual: Vec<i64> = (1..=30)
+            .filter(|&y| HijriDate::is_tabular_leap_year(y))
+            .collect();
         assert_eq!(actual, expected_leaps);
-        assert_eq!(HijriDate::days_in_month(1445, 12, CalcMethod::TabularCivil), 30);
-        assert_eq!(HijriDate::days_in_month(1446, 12, CalcMethod::TabularCivil), 29);
+        assert_eq!(
+            HijriDate::days_in_month(1445, 12, CalcMethod::TabularCivil),
+            30
+        );
+        assert_eq!(
+            HijriDate::days_in_month(1446, 12, CalcMethod::TabularCivil),
+            29
+        );
         let epoch = GregorianDate::try_new(622, 7, 19).unwrap();
         assert_eq!(
             HijriDate::from_gregorian(epoch, CalcMethod::TabularCivil, 0),
-            HijriDate { year: 1, month: 1, day: 1 }
+            HijriDate {
+                year: 1,
+                month: 1,
+                day: 1
+            }
         );
         assert_eq!(
-            HijriDate { year: 1, month: 1, day: 1 }.to_gregorian(CalcMethod::TabularCivil, 0),
+            HijriDate {
+                year: 1,
+                month: 1,
+                day: 1
+            }
+            .to_gregorian(CalcMethod::TabularCivil, 0),
             Some(epoch)
         );
     }
@@ -632,7 +672,11 @@ mod tests {
                 for d in (start..=end).step_by(7) {
                     let g = GregorianDate::from_days(d);
                     let h = HijriDate::from_gregorian(g, method, offset);
-                    assert_eq!(h.to_gregorian(method, offset), Some(g), "{method:?} off={offset} {g:?}");
+                    assert_eq!(
+                        h.to_gregorian(method, offset),
+                        Some(g),
+                        "{method:?} off={offset} {g:?}"
+                    );
                 }
             }
         }
@@ -646,9 +690,22 @@ mod tests {
         let h_start = HijriDate::from_gregorian(at_start, CalcMethod::UmmAlQura, 0);
         assert_eq!(h_before.year, 1355);
         assert_eq!(h_before.month, 12);
-        assert_eq!(h_before.day, HijriDate::days_in_month(1355, 12, CalcMethod::UmmAlQura));
-        assert_eq!(h_start, HijriDate { year: 1356, month: 1, day: 1 });
-        assert_eq!(h_before.to_gregorian(CalcMethod::UmmAlQura, 0), Some(before_start));
+        assert_eq!(
+            h_before.day,
+            HijriDate::days_in_month(1355, 12, CalcMethod::UmmAlQura)
+        );
+        assert_eq!(
+            h_start,
+            HijriDate {
+                year: 1356,
+                month: 1,
+                day: 1
+            }
+        );
+        assert_eq!(
+            h_before.to_gregorian(CalcMethod::UmmAlQura, 0),
+            Some(before_start)
+        );
 
         let at_end = GregorianDate::try_new(2077, 11, 16).unwrap();
         let after_end = GregorianDate::try_new(2077, 11, 17).unwrap();
@@ -656,12 +713,34 @@ mod tests {
         let h_after = HijriDate::from_gregorian(after_end, CalcMethod::UmmAlQura, 0);
         assert_eq!(h_end.year, 1500);
         assert_eq!(h_end.month, 12);
-        assert_eq!(h_end.day, HijriDate::days_in_month(1500, 12, CalcMethod::UmmAlQura));
-        assert_eq!(h_after, HijriDate { year: 1501, month: 1, day: 1 });
-        assert_eq!(h_after.to_gregorian(CalcMethod::UmmAlQura, 0), Some(after_end));
-        assert!(HijriDate::used_fallback(h_before.year, CalcMethod::UmmAlQura));
-        assert!(HijriDate::used_fallback(h_after.year, CalcMethod::UmmAlQura));
-        assert!(!HijriDate::used_fallback(h_start.year, CalcMethod::UmmAlQura));
+        assert_eq!(
+            h_end.day,
+            HijriDate::days_in_month(1500, 12, CalcMethod::UmmAlQura)
+        );
+        assert_eq!(
+            h_after,
+            HijriDate {
+                year: 1501,
+                month: 1,
+                day: 1
+            }
+        );
+        assert_eq!(
+            h_after.to_gregorian(CalcMethod::UmmAlQura, 0),
+            Some(after_end)
+        );
+        assert!(HijriDate::used_fallback(
+            h_before.year,
+            CalcMethod::UmmAlQura
+        ));
+        assert!(HijriDate::used_fallback(
+            h_after.year,
+            CalcMethod::UmmAlQura
+        ));
+        assert!(!HijriDate::used_fallback(
+            h_start.year,
+            CalcMethod::UmmAlQura
+        ));
     }
 
     #[test]
@@ -669,11 +748,19 @@ mod tests {
         let g = GregorianDate::try_new(2026, 2, 18).unwrap(); // 1 Ramadan 1447
         assert_eq!(
             HijriDate::from_gregorian(g, CalcMethod::UmmAlQura, 1),
-            HijriDate { year: 1447, month: 9, day: 2 }
+            HijriDate {
+                year: 1447,
+                month: 9,
+                day: 2
+            }
         );
         assert_eq!(
             HijriDate::from_gregorian(g, CalcMethod::UmmAlQura, -1),
-            HijriDate { year: 1447, month: 8, day: 29 }
+            HijriDate {
+                year: 1447,
+                month: 8,
+                day: 29
+            }
         );
         assert_eq!(
             HijriDate::from_gregorian(g, CalcMethod::UmmAlQura, 99),
@@ -693,7 +780,9 @@ mod tests {
         assert!(GregorianDate::parse_iso("2024-02-29").is_some());
         assert!(GregorianDate::parse_iso("2026-02-29").is_none());
         assert_eq!(
-            GregorianDate::parse_iso(" ٢٠٢٦-١٢-١٨ ").map(|d| d.iso()).as_deref(),
+            GregorianDate::parse_iso(" ٢٠٢٦-١٢-١٨ ")
+                .map(|d| d.iso())
+                .as_deref(),
             Some("2026-12-18")
         );
         assert!(GregorianDate::parse_iso("1800-01-01").is_some());
@@ -712,9 +801,20 @@ mod tests {
         let late_utc = (base_days * DAY_MS + 23 * 3_600_000) as u64;
         assert_eq!(GregorianDate::from_unix_ms(late_utc, 0).iso(), "2026-12-18");
         assert_eq!(GregorianDate::from_unix_ms(late_utc, 3).iso(), "2026-12-19");
-        assert_eq!(GregorianDate::from_unix_ms(late_utc, -12).iso(), "2026-12-18");
-        assert_eq!(GregorianDate::try_new(2026, 12, 18).unwrap().weekday_mon0(), 4);
-        assert_eq!(GregorianDate::try_new(2026, 12, 18).unwrap().weekday_name(true), "الجمعة");
+        assert_eq!(
+            GregorianDate::from_unix_ms(late_utc, -12).iso(),
+            "2026-12-18"
+        );
+        assert_eq!(
+            GregorianDate::try_new(2026, 12, 18).unwrap().weekday_mon0(),
+            4
+        );
+        assert_eq!(
+            GregorianDate::try_new(2026, 12, 18)
+                .unwrap()
+                .weekday_name(true),
+            "الجمعة"
+        );
     }
 
     #[test]
@@ -722,10 +822,30 @@ mod tests {
         assert_eq!(parse_digits("٢٠٢٦-١٢-١٨"), "2026-12-18");
         assert_eq!(format_digits("1448", true), "١٤٤٨");
         assert_eq!(format_digits("1448", false), "1448");
-        let h = HijriDate { year: 1448, month: 7, day: 9 };
+        let h = HijriDate {
+            year: 1448,
+            month: 7,
+            day: 9,
+        };
         assert_eq!(h.format_short(false, false), "9 Rajab");
         assert_eq!(h.format_short(true, true), "٩ رجب");
         assert_eq!(h.format_full(false, false), "9 Rajab 1448 AH");
         assert_eq!(h.format_full(true, false), "9 رجب 1448 هـ");
+    }
+
+    #[test]
+    fn pre_hijri_and_far_future_bounds_stay_consistent() {
+        for method in [CalcMethod::UmmAlQura, CalcMethod::TabularCivil] {
+            let pre = GregorianDate::try_new(622, 1, 1).unwrap();
+            assert_eq!(HijriDate::try_from_gregorian(pre, method, 0), None);
+            let epoch = GregorianDate::try_new(622, 7, 19).unwrap();
+            assert_eq!(HijriDate::try_from_gregorian(epoch, method, -2), None);
+            let y2174 = GregorianDate::try_new(2174, 11, 25).unwrap();
+            let h2174 = HijriDate::try_from_gregorian(y2174, method, 0).unwrap();
+            assert_eq!(h2174.to_gregorian(method, 0), Some(y2174));
+            let y2200 = GregorianDate::try_new(2200, 12, 31).unwrap();
+            let h2200 = HijriDate::try_from_gregorian(y2200, method, 2).unwrap();
+            assert_eq!(h2200.to_gregorian(method, 2), Some(y2200));
+        }
     }
 }

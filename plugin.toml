@@ -15,7 +15,7 @@ description = "تحويل التاريخ بين الهجري والميلادي 
 
 [panel]
 width = 380
-height = 620
+height = 700
 
 [[widgets]]
 id = "today"
