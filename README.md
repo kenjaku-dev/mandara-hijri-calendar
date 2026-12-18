@@ -70,7 +70,7 @@ The compiled component is emitted at:
 
 ```bash
 mkdir -p ~/.local/share/mandara/plugins-dev/hijri-calendar
-cp plugin.toml ~/.local/share/mandara/plugins-dev/hijri-calendar/
+cp plugin.toml icon.png cover.png ~/.local/share/mandara/plugins-dev/hijri-calendar/
 cp -r locales ~/.local/share/mandara/plugins-dev/hijri-calendar/
 cp target/wasm32-wasip2/release/hijri_calendar.wasm ~/.local/share/mandara/plugins-dev/hijri-calendar/plugin.wasm
 ```
@@ -87,7 +87,7 @@ To grant clipboard copying, open **Studio → Plugins → Hijri & Gregorian Cale
 
 ```bash
 mkdir -p dist/hijri-calendar
-cp plugin.toml dist/hijri-calendar/
+cp plugin.toml icon.png cover.png dist/hijri-calendar/
 cp -r locales dist/hijri-calendar/
 cp target/wasm32-wasip2/release/hijri_calendar.wasm dist/hijri-calendar/plugin.wasm
 tar -czf dist/hijri-calendar.mandara.tar.gz -C dist hijri-calendar
