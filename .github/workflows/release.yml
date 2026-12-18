@@ -1,0 +1,35 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip2
+      - name: Test
+        run: cargo test --lib
+      - name: Build component
+        run: cargo build --release --target wasm32-wasip2
+      - name: Package (<id>.mandara.tar.gz)
+        run: |
+          ID=$(grep '^id' plugin.toml | cut -d'"' -f2)
+          mkdir -p dist/$ID
+          cp plugin.toml icon.png cover.png dist/$ID/
+          cp -r locales dist/$ID/
+          cp target/wasm32-wasip2/release/hijri_calendar.wasm dist/$ID/plugin.wasm
+          tar -czf $ID.mandara.tar.gz -C dist $ID
+          sha256sum $ID.mandara.tar.gz > SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            *.mandara.tar.gz
+            SHA256SUMS
+          generate_release_notes: true

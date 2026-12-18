@@ -8,6 +8,9 @@ entry = "plugin.wasm"
 # Only used by the Copy Date buttons; users grant it in Studio -> Plugins.
 # Zero network and zero filesystem permissions.
 permissions = ["clipboard.write"]
+homepage = "https://github.com/kenjaku-dev/mandara-hijri-calendar"
+repository = "https://github.com/kenjaku-dev/mandara-hijri-calendar"
+support = "https://github.com/kenjaku-dev/mandara-hijri-calendar/issues"
 
 [i18n.ar]
 name = "التقويم الهجري والميلادي"

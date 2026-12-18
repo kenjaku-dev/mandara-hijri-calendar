@@ -834,6 +834,38 @@ mod tests {
     }
 
     #[test]
+    fn every_day_in_supported_range_round_trips() {
+        let first = GregorianDate::try_new(623, 1, 1).unwrap().days;
+        let last = GregorianDate::try_new(2200, 12, 31).unwrap().days;
+        for method in [CalcMethod::UmmAlQura, CalcMethod::TabularCivil] {
+            for offset in [-2, 0, 2] {
+                let mut prev: Option<HijriDate> = None;
+                for d in first..=last {
+                    let g = GregorianDate::from_days(d);
+                    let h = HijriDate::try_from_gregorian(g, method, offset)
+                        .unwrap_or_else(|| panic!("{method:?} off={offset} {g:?} out of range"));
+                    assert_eq!(
+                        h.to_gregorian(method, offset),
+                        Some(g),
+                        "{method:?} off={offset} {g:?}"
+                    );
+                    if let Some(p) = prev {
+                        let next_day = (h.year, h.month, h.day) == (p.year, p.month, p.day + 1);
+                        let next_month = h.day == 1
+                            && ((h.year, h.month) == (p.year, p.month + 1)
+                                || (h.year == p.year + 1 && h.month == 1 && p.month == 12));
+                        assert!(
+                            next_day || next_month,
+                            "{method:?} off={offset} gap {p:?} -> {h:?}"
+                        );
+                    }
+                    prev = Some(h);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn pre_hijri_and_far_future_bounds_stay_consistent() {
         for method in [CalcMethod::UmmAlQura, CalcMethod::TabularCivil] {
             let pre = GregorianDate::try_new(622, 1, 1).unwrap();

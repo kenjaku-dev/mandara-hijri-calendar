@@ -3,7 +3,8 @@ name = "hijri-calendar"
 version = "0.1.0"
 edition = "2024"
 description = "Offline Hijri & Gregorian date converter and Islamic events countdown for Mandara"
-license = "MIT"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/kenjaku-dev/mandara-hijri-calendar"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
